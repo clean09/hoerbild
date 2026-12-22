@@ -1556,15 +1556,18 @@ def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     p = argparse.ArgumentParser(description="Audio → semantisches JSON für LLMs")
     p.add_argument("input", type=Path)
-    p.add_argument("--out", type=Path, help="Ziel-JSON (Standard: <name>_llm.json)")
-    p.add_argument("--fenster", type=float, help="feste Fenster in Sekunden statt automatisch")
+    p.add_argument("--out", type=Path, help="Ziel-JSON (Standard: <name>_llm.json, .md ist für Markdown reserviert)")
+    p.add_argument("--fenster", type=float, help="feste Fenster in Sekunden (größer als 0) statt automatisch")
     p.add_argument("--lyrics", type=Path, help=".lrc/.srt/.txt (Standard: gleichnamige Datei neben dem Audio)")
     p.add_argument("--kompakt", action="store_true", help="ohne Kurven/Matrix (weniger Tokens)")
     a = p.parse_args(argv)
+    if a.out is not None and a.out.suffix.lower() == ".md":
+        p.error("--out: .md ist für Markdown reserviert. Bitte einen JSON-Dateinamen angeben.")
+    if a.fenster is not None and (not np.isfinite(a.fenster) or a.fenster <= 0):
+        p.error("--fenster muss eine endliche Zahl größer als 0 sein.")
     try:
         cfg = pa.FeatureConfig()
-        scfg = SemanticConfig(segment_modus="fest" if a.fenster else "auto",
-                              fenster_s=a.fenster or 15.0)
+        scfg = SemanticConfig() if a.fenster is None else SemanticConfig(segment_modus="fest", fenster_s=a.fenster)
         feats = pa.extract_features(a.input, cfg, lambda f, msg: log.info("Features %3d%% %s", f * 100, msg))
         ly = None
         lp = a.lyrics or vo.finde_passende_lyrics(a.input)
@@ -1574,8 +1577,9 @@ def main(argv=None) -> int:
         bericht = build_report(feats, cfg, scfg, lambda f, msg: log.info("Semantik %3d%% %s", f * 100, msg), ly)
         out = a.out or a.input.with_name(a.input.stem + "_llm.json")
         out.write_text(to_json(bericht, a.kompakt), encoding="utf-8")
-        out.with_suffix(".md").write_text(to_markdown(bericht), encoding="utf-8")
-        log.info("Gespeichert: %s (+ .md)", out)
+        md_out = out.with_suffix(".md")
+        md_out.write_text(to_markdown(bericht), encoding="utf-8")
+        log.info("Gespeichert: %s, %s", out, md_out)
         print(bericht["zusammenfassung_fuer_llm"])
     except (FileNotFoundError, IsADirectoryError, ValueError, RuntimeError) as exc:
         log.error("%s", exc)
