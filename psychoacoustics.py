@@ -315,7 +315,15 @@ def draw_features(fig, feats: PerceptualFeatures, dark: bool = True) -> None:
 # --------------------------------------------------------------------------- #
 # Kommandozeile (optional)
 # --------------------------------------------------------------------------- #
+def make_stdout_safe() -> None:
+    """Print "?" for characters the console cannot show instead of crashing."""
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if reconfigure is not None:
+        reconfigure(errors="replace")
+
+
 def main(argv=None) -> int:
+    make_stdout_safe()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     p = argparse.ArgumentParser(description="Psychoakustische Feature-Extraktion")
     p.add_argument("input", type=Path)

@@ -8,7 +8,37 @@ from unittest.mock import patch
 import semantics
 
 
+def console(encoding):
+    return io.TextIOWrapper(io.BytesIO(), encoding=encoding, newline="\n")
+
+
+def printed(stream):
+    stream.flush()
+    return stream.buffer.getvalue().decode(stream.encoding)
+
+
 class SemanticsCliTests(unittest.TestCase):
+    def test_help_works_on_legacy_consoles(self):
+        for module in (semantics, semantics.pa):
+            for encoding in ("cp1252", "cp850", "ascii"):
+                with self.subTest(module=module.__name__, encoding=encoding), \
+                     redirect_stdout(console(encoding)) as out:
+                    with self.assertRaises(SystemExit) as exit_info:
+                        module.main(["--help"])
+                    self.assertEqual(exit_info.exception.code, 0)
+                    self.assertIn("usage:", printed(out))
+
+    def test_summary_prints_on_any_console(self):
+        report = {"zusammenfassung_fuer_llm": "Tempo \u2248 120 BPM"}
+        for encoding, expected in (("cp1252", "Tempo ? 120 BPM\n"), ("utf-8", "Tempo \u2248 120 BPM\n")):
+            with self.subTest(encoding=encoding), TemporaryDirectory() as tmp, \
+                 patch.object(semantics.pa, "extract_features"), \
+                 patch.object(semantics, "build_report", return_value=report), \
+                 patch.object(semantics, "to_markdown", return_value="# Report"), \
+                 redirect_stdout(console(encoding)) as out:
+                self.assertEqual(semantics.main([str(Path(tmp) / "song.wav")]), 0)
+                self.assertEqual(printed(out), expected)
+
     def test_invalid_arguments_stop_before_analysis(self):
         with patch.object(semantics.pa, "extract_features", side_effect=AssertionError("unexpected analysis")):
             for args in (["--out", "report.md"], ["--out", "report.MD"],
