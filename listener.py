@@ -196,9 +196,21 @@ def in_bericht(bericht: dict, e: Optional[dict]) -> dict:
             seg.setdefault("hoerer_markierungen", []).append(eintrag)
             eintrag = {**eintrag, "segment": seg["index"], "teil": seg["struktur"]["label"]}
             # Lyrics-Zeile im Moment der Markierung, falls vorhanden
-            zeile = next((z["text"] for z in seg.get("lyrics_details", [])
-                          if z["zeit_s"] is not None and z["zeit_s"] <= m["zeit_s"] <= (z["ende_s"] or z["zeit_s"]) + 1),
-                         None)
+            # Erst laufende Zeile prüfen, dann 1s Nachlaufzeit als Fallback
+            details = seg.get("lyrics_details", [])
+            zeile = next(
+                (z["text"] for z in details
+                 if z["zeit_s"] is not None
+                 and z["zeit_s"] <= m["zeit_s"] <= (z["ende_s"] if z["ende_s"] is not None else z["zeit_s"])),
+                None,
+            )
+            if zeile is None:
+                zeile = next(
+                    (z["text"] for z in details
+                     if z["zeit_s"] is not None
+                     and z["zeit_s"] <= m["zeit_s"] <= (z["ende_s"] if z["ende_s"] is not None else z["zeit_s"]) + 1),
+                    None,
+                )
             if zeile:
                 eintrag["lyrics_in_dem_moment"] = zeile
         mark_liste.append(eintrag)
