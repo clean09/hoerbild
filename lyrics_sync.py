@@ -184,19 +184,18 @@ def build_timeline(text: str):
             content = WORD_RE.sub("", content).strip()
             if not content or voc._SECTION.match(content):
                 continue
-            t0 = voc._sek(tags[0].group(1), tags[0].group(2)) if tags else None
-            pending.append((r, content, t0))
-        for r, content, t0 in pending:            # 1. Zeilen mit Zeitstempel
-            if t0 is None:
-                continue
-            c = [i for i, z in enumerate(zl) if i not in used and z.text == content]
-            if c:
-                i = min(c, key=lambda i: abs((zl[i].start or 0) - t0))
-                used.add(i)
-                out.append({"t": zl[i].start, "e": zl[i].ende or zl[i].start,
-                            "text": content, "row": r})
-        for r, content, t0 in pending:            # 2. Zeilen ohne Zeitstempel
-            if t0 is not None:
+            times = [voc._sek(m.group(1), m.group(2)) for m in tags]
+            pending.append((r, content, times))
+        for r, content, times in pending:         # 1. Zeilen mit Zeitstempel (jede Zeit)
+            for t0 in times:
+                c = [i for i, z in enumerate(zl) if i not in used and z.text == content]
+                if c:
+                    i = min(c, key=lambda i: abs((zl[i].start or 0) - t0))
+                    used.add(i)
+                    out.append({"t": zl[i].start, "e": zl[i].ende or zl[i].start,
+                                "text": content, "row": r})
+        for r, content, times in pending:         # 2. Zeilen ohne Zeitstempel
+            if times:
                 continue
             c = [i for i, z in enumerate(zl) if i not in used and z.text == content
                  and z.zeit_geschaetzt]
