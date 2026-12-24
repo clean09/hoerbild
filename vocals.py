@@ -33,6 +33,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass, field
+from itertools import groupby
 from pathlib import Path
 from typing import Optional, Sequence
 
@@ -83,6 +84,7 @@ class LyricLine:
     abschnitt: Optional[str] = None  # z. B. "Chorus" aus [Chorus]
     zeit_geschaetzt: bool = False    # True = Zeiten automatisch verteilt/geschätzt
     woerter: list = field(default_factory=list)  # [(zeit, wort)] aus erweitertem LRC
+    srt_row: Optional[int] = field(default=None, compare=False, repr=False)
 
 
 @dataclass
@@ -146,8 +148,12 @@ def parse_lyrics(text: str, quelle: Optional[str] = None) -> Lyrics:
     # ---------- SRT
     if _SRT_TIME.search(text):
         zeilen, meta = [], {}
-        bloecke = re.split(r"\n\s*\n", text.strip())
-        for b in bloecke:
+        # Keep source rows before joining subtitle text and sorting by time.
+        for has_text, block in groupby(enumerate(roh, 1), key=lambda item: bool(item[1].strip())):
+            if not has_text:
+                continue
+            first_row, first_line = next(block)
+            b = "\n".join([first_line, *(line for _, line in block)])
             m = _SRT_TIME.search(b)
             if not m:
                 continue
@@ -157,7 +163,11 @@ def parse_lyrics(text: str, quelle: Optional[str] = None) -> Lyrics:
             inhalt = " ".join(l.strip() for l in b[m.end():].split("\n") if l.strip())
             inhalt = re.sub(r"<[^>]+>", "", inhalt)
             if inhalt:
-                zeilen.append(LyricLine(t0, t1, inhalt))
+                start = m.end()
+                while start < len(b) and b[start].isspace():
+                    start += 1
+                row = first_row + b.count("\n", 0, start)
+                zeilen.append(LyricLine(t0, t1, inhalt, srt_row=row))
         return Lyrics(sorted(zeilen, key=lambda z: z.start), "srt", meta, quelle)
 
     # ---------- LRC

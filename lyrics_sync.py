@@ -202,6 +202,10 @@ def build_timeline(text: str):
                 used.add(i)
                 out.append({"t": zl[i].start, "e": zl[i].ende or zl[i].start,
                             "text": content, "row": r})
+    elif ly.format == "srt":
+        for z in zl:
+            out.append({"t": z.start, "e": z.ende or z.start,
+                        "text": z.text, "row": z.srt_row})
     else:
         pos = 1
         for z in sorted(zl, key=lambda z: z.start or 0):
