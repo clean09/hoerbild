@@ -105,7 +105,13 @@ or double-click **`Hoerbild starten.bat`**. Optionally pass an MP3 path to open 
 python psychoacoustics.py song.mp3 --plot     # features (.npz) + plot
 python semantics.py song.mp3 --lyrics song.lrc   # LLM report (JSON + Markdown)
 python semantics.py song.mp3 --kompakt           # shorter JSON (fewer tokens)
+python semantics.py song.mp3 --impression notes.json  # use a specific listener impression
+python semantics.py song.mp3 --no-impression     # ignore the sidecar
 ```
+
+The report includes `song.eindruck.json` automatically when present next to
+the audio. Use `--impression PATH` to select another file or `--no-impression`
+to omit the listener impression.
 
 ---
 

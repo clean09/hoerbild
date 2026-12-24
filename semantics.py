@@ -46,6 +46,7 @@ import librosa
 
 import psychoacoustics as pa
 import vocals as vo
+import listener as lis
 
 log = logging.getLogger("semantics")
 SCHEMA_VERSION = "2.0"
@@ -1529,6 +1530,9 @@ def to_markdown(b: dict) -> str:
               f"- Stimmung: {md['emotionale_gesamtwirkung']['stimmung']} – {md['emotionale_gesamtwirkung']['assoziationen']}",
               f"- Form: {b['struktur']['formschema']}", "",
               "## Verlauf"]
+    impression = lis.markdown_abschnitt(b)
+    if impression:
+        zeilen[3:3] = ["", impression]
     for s in b["zeitlicher_verlauf"]:
         zeilen.append(f"### {s['zeitspanne']['text']} · Teil {s['struktur']['label']} · "
                       f"{s['struktur']['rolle_vermutet']}")
@@ -1563,6 +1567,9 @@ def main(argv=None) -> int:
     p.add_argument("--out", type=Path, help="Ziel-JSON (Standard: <name>_llm.json, .md ist für Markdown reserviert)")
     p.add_argument("--fenster", type=float, help="feste Fenster in Sekunden (größer als 0) statt automatisch")
     p.add_argument("--lyrics", type=Path, help=".lrc/.srt/.txt (Standard: gleichnamige Datei neben dem Audio)")
+    impression = p.add_mutually_exclusive_group()
+    impression.add_argument("--impression", type=Path, help="Read a listener impression from this JSON file")
+    impression.add_argument("--no-impression", action="store_true", help="Skip the listener impression sidecar")
     p.add_argument("--kompakt", action="store_true", help="ohne Kurven/Matrix (weniger Tokens)")
     a = p.parse_args(argv)
     if a.out is not None and a.out.suffix.lower() == ".md":
@@ -1579,6 +1586,8 @@ def main(argv=None) -> int:
             ly = vo.lade_lyrics(lp)
             log.info("Lyrics: %s (%s, %d Zeilen)", lp, ly.format, len(ly.zeilen))
         bericht = build_report(feats, cfg, scfg, lambda f, msg: log.info("Semantik %3d%% %s", f * 100, msg), ly)
+        if not a.no_impression:
+            lis.in_bericht(bericht, lis.laden(a.input, quelle=a.impression))
         out = a.out or a.input.with_name(a.input.stem + "_llm.json")
         out.write_text(to_json(bericht, a.kompakt), encoding="utf-8")
         md_out = out.with_suffix(".md")
