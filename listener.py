@@ -95,9 +95,26 @@ def laden(audio: Path, quelle: Optional[Path] = None) -> Optional[dict]:
         d = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    e = leerer_eindruck()
-    e.update({k: d.get(k, e[k]) for k in e})
-    return e
+    if not isinstance(d, dict):
+        return None
+    def zahl(wert):
+        return (isinstance(wert, (int, float)) and not isinstance(wert, bool)
+                and wert == wert and abs(wert) != float("inf"))
+    regler = d.get("regler")
+    tags = d.get("tags")
+    markierungen = d.get("markierungen")
+    notiz = d.get("notiz")
+    return {
+        "regler": {k: v for k, v in regler.items()
+                   if k in REGLER and (v is None or (zahl(v) and 0 <= v <= 100))}
+                  if isinstance(regler, dict) else {},
+        "tags": [t for t in tags if isinstance(t, str)] if isinstance(tags, list) else [],
+        "markierungen": [m for m in markierungen
+                         if isinstance(m, dict) and zahl(m.get("zeit_s"))
+                         and m["zeit_s"] >= 0 and m.get("art") in MOMENTE]
+                        if isinstance(markierungen, list) else [],
+        "notiz": notiz if isinstance(notiz, str) else "",
+    }
 
 
 # --------------------------------------------------------------------------- #
