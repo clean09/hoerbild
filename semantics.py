@@ -1072,7 +1072,10 @@ def _vergleich(vor: dict, jetzt: dict) -> str:
     if tv != tj and jetzt["har"]["tonart"].get("korrelation", 0) > 0.55 \
             and vor["har"]["tonart"].get("korrelation", 0) > 0.55:
         teile.append(f"Tonartwechsel {tv} → {tj}")
-    return ", ".join(teile).capitalize() + "." if teile else "Kaum Veränderung – setzt das Vorherige fort."
+    if not teile:
+        return "Kaum Veränderung – setzt das Vorherige fort."
+    text = ", ".join(teile)
+    return text[0].upper() + text[1:] + "."
 
 
 def _segment_text(seg: dict) -> str:
