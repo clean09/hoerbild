@@ -39,8 +39,8 @@ def clean_title(s: str) -> str:
     s = re.sub(r"[\(\[]\s*(?:feat|ft|featuring)\b\.?[^\)\]]*[\)\]]", "", s, flags=re.I)
     s = re.sub(r"\s+\b(?:feat|ft|featuring)\.\s.*$", "", s, flags=re.I)
     s = re.sub(
-        r"[\(\[]\s*(?:official\s+(?:music\s+)?(?:audio|video)|lyric\s+video"
-        r"|lyrics|audio|visualizer|hd)\s*[\)\]]",
+        r"[\(\[]\s*(?:official\s+music\s+(?:audio|video)|(?:official|offizielles?|lyrics?|audio|visualizer|hd|4k|video)(?:\s+(?:official|offizielles?|lyrics?|audio|visualizer|hd|4k|video))*"
+        r")\s*[\)\]]",
         "", s, flags=re.I)
     s = re.sub(r"\[[^\]]*\]", "", s)
     return re.sub(r"\s{2,}", " ", s).strip(" -_.")
