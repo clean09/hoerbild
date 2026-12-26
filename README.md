@@ -138,8 +138,18 @@ to omit the listener impression.
 - Chord detection knows major, minor and a few seventh/sus types only.
 - Online lyrics depend on lrclib.net having the song. No lyrics are stored in this repository.
 
+## Contribute
+
+New to open source? Pick a [good first issue](https://github.com/clean09/hoerbild/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), leave a comment there, and follow [CONTRIBUTING.md](CONTRIBUTING.md). Many tasks can be tested without the GUI.
+
+Thanks to everyone who has made Hörbild better:
+
+<a href="https://github.com/clean09/hoerbild/graphs/contributors"><img src="https://contrib.rocks/image?repo=clean09/hoerbild" alt="Contributors"></a>
+
+Like audio and code? [Segue](https://github.com/clean09/segue-mixer) mixes your songs in the browser, and [video-sense](https://github.com/clean09/video-sense) does for videos what Hörbild does for songs. Both have beginner tasks too.
+
 ## License
 
-MIT, see [LICENSE](LICENSE). Contributions are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
+MIT, see [LICENSE](LICENSE).
 
 Lyrics fetched online come from [LRCLIB](https://lrclib.net) at runtime and stay on your computer; they are not part of this project or its license.
