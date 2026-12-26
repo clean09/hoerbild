@@ -35,7 +35,10 @@ class SemanticsCliTests(unittest.TestCase):
                     with self.assertRaises(SystemExit) as exit_info:
                         module.main(["--help"])
                     self.assertEqual(exit_info.exception.code, 0)
-                    self.assertIn("usage:", printed(out))
+                    help_text = printed(out)
+                    self.assertIn("usage:", help_text)
+                    self.assertIn("Input audio file", help_text)
+                    self.assertIn(f"Example: python {module.__name__}.py", help_text)
 
     def test_summary_prints_on_any_console(self):
         report = {"zusammenfassung_fuer_llm": "Tempo \u2248 120 BPM"}

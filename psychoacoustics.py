@@ -325,11 +325,14 @@ def make_stdout_safe() -> None:
 def main(argv=None) -> int:
     make_stdout_safe()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-    p = argparse.ArgumentParser(description="Psychoakustische Feature-Extraktion")
-    p.add_argument("input", type=Path)
-    p.add_argument("--out", type=Path)
-    p.add_argument("--layout", choices=["cnn", "transformer"], default="cnn")
-    p.add_argument("--plot", action="store_true")
+    p = argparse.ArgumentParser(
+        description="Psychoakustische Feature-Extraktion / Extract psychoacoustic features from audio",
+        epilog="Beispiel / Example: python psychoacoustics.py clip.wav --out features.npz")
+    p.add_argument("input", type=Path, help="Audiodatei / Input audio file")
+    p.add_argument("--out", type=Path, help="Zieldatei / Output file (default: <name>_features.npz)")
+    p.add_argument("--layout", choices=["cnn", "transformer"], default="cnn",
+                   help="Anordnung der Modelldaten / Model input layout (default: cnn)")
+    p.add_argument("--plot", action="store_true", help="Diagramm anzeigen / Show a plot of the features")
     a = p.parse_args(argv)
     try:
         feats = extract_features(a.input, FeatureConfig(),
