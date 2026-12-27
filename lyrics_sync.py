@@ -155,7 +155,7 @@ def set_anchor_in_line(line: str, t: float) -> Optional[str]:
     if not s or voc._LRC_META.match(s):
         return None
     body = LEAD_TAGS_RE.sub("", s).strip()
-    if not body or voc._SECTION.match(body):
+    if not body or voc._section_name(body):
         return None
     return fmt_tag(t) + body
 
@@ -190,11 +190,11 @@ def build_timeline(text: str):
             if not s or voc._LRC_META.match(s):
                 continue
             tags = list(TAG_RE.finditer(s))
-            if not tags and voc._SECTION.match(s):
+            if not tags and voc._section_name(s):
                 continue
             content = s[tags[-1].end():].strip() if tags else s
             content = WORD_RE.sub("", content).strip()
-            if not content or voc._SECTION.match(content):
+            if not content or voc._section_name(content):
                 continue
             times = [voc._sek(m.group(1), m.group(2)) for m in tags]
             pending.append((r, content, times))

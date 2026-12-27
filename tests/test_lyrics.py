@@ -109,6 +109,20 @@ class ParseLyricsOtherFormatsTests(unittest.TestCase):
 
 
 class LyricsSyncHelperTests(unittest.TestCase):
+    def test_parenthesized_text_keeps_its_section_and_timeline_row(self):
+        for tag in ("", "[00:05.00]"):
+            with self.subTest(tag=tag):
+                text = f"[Strophe 1]\n{tag}(echo)\nnext\n(Chorus)\nlast"
+                parsed = vocals.parse_lyrics(text)
+                self.assertEqual([(z.text, z.abschnitt) for z in parsed.zeilen], [
+                    ("(echo)", "Strophe 1"), ("next", "Strophe 1"), ("last", "Chorus"),
+                ])
+        _, timeline = lyrics_sync.build_timeline("[Chorus]\n[00:05.00](echo)\n[00:08.00]next")
+        self.assertEqual([(entry["row"], entry["text"]) for entry in timeline],
+                         [(2, "(echo)"), (3, "next")])
+        self.assertEqual(lyrics_sync.set_anchor_in_line("(echo)", 5), "[00:05.00](echo)")
+        self.assertIsNone(lyrics_sync.set_anchor_in_line("(Verse 2)", 5))
+
     def test_fmt_tag(self):
         self.assertEqual(lyrics_sync.fmt_tag(59.999), "[01:00.00]")
         self.assertEqual(lyrics_sync.fmt_tag(0), "[00:00.00]")

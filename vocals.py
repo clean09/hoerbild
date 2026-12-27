@@ -106,7 +106,16 @@ _LRC_META = re.compile(r"^\s*\[(ar|ti|al|au|by|offset|length|re|ve|#)\s*:(.*)\]\
 _LRC_WORD = re.compile(r"<(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)>")
 _SRT_TIME = re.compile(r"(\d+):(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d+):(\d{2}):(\d{2})[,.](\d{1,3})")
 _PLAIN_TIME = re.compile(r"^\s*[\[(]?(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?[\])]?\s*[-–—:|]?\s*(.*)$")
-_SECTION = re.compile(r"^\s*[\[(]\s*([A-Za-zÄÖÜäöüß][^\]\)]{0,40})[\])]\s*$")
+_SECTION = re.compile(r"^\s*\[\s*([A-Za-zÄÖÜäöüß][^\]]{0,40})\]\s*$")
+_ROUND_SECTION = re.compile(
+    r"^\s*\(\s*((?:intro|outro|verse|strophe|(?:pre[- ]?|post[- ]?)?chorus|"
+    r"refrain|hook|bridge|interlude|instrumental|solo|break)(?:\s*\d+)?)\s*\)\s*$", re.I)
+
+
+def _section_name(line: str) -> Optional[str]:
+    """Square brackets allow custom headings. Parentheses also enclose sung text."""
+    match = _SECTION.match(line) or _ROUND_SECTION.match(line)
+    return match.group(1).strip() if match else None
 
 
 def _sek(mm: str, ss: str) -> float:
@@ -206,9 +215,9 @@ def parse_lyrics(text: str, quelle: Optional[str] = None) -> Lyrics:
                     if parsed_offset is not None:
                         offset = parsed_offset
                 continue
-            sec = _SECTION.match(s)
+            sec = _section_name(s)
             if sec and not _LRC_TAG.match(s):
-                abschnitt = sec.group(1).strip()
+                abschnitt = sec
                 continue
             tags = list(_LRC_TAG.finditer(s))
             if not tags:
@@ -225,9 +234,9 @@ def parse_lyrics(text: str, quelle: Optional[str] = None) -> Lyrics:
                     woerter.append((_sek(teile[i], teile[i + 1]), teile[i + 2].strip()))
                 inhalt = _LRC_WORD.sub("", inhalt).strip()
             # Abschnittsmarke direkt in der Zeile, z. B. [00:12.00][Chorus]
-            sec2 = _SECTION.match(inhalt)
+            sec2 = _section_name(inhalt)
             if sec2:
-                abschnitt = sec2.group(1).strip()
+                abschnitt = sec2
                 inhalt = ""
             for t in tags:
                 t0 = max(0.0, _sek(t.group(1), t.group(2)) - offset)
@@ -258,9 +267,9 @@ def parse_lyrics(text: str, quelle: Optional[str] = None) -> Lyrics:
             s = z.strip()
             if not s:
                 continue
-            sec = _SECTION.match(s)
+            sec = _section_name(s)
             if sec:
-                abschnitt = sec.group(1).strip()
+                abschnitt = sec
                 continue
             m = _PLAIN_TIME.match(s)
             if m and m.group(4):
@@ -281,9 +290,9 @@ def parse_lyrics(text: str, quelle: Optional[str] = None) -> Lyrics:
         s = z.strip()
         if not s:
             continue
-        sec = _SECTION.match(s)
+        sec = _section_name(s)
         if sec:
-            abschnitt = sec.group(1).strip()
+            abschnitt = sec
             continue
         zeilen.append(LyricLine(None, None, s, abschnitt, True))
     return Lyrics(zeilen, "text_ohne_zeiten", {}, quelle)
