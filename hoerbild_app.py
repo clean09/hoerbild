@@ -746,8 +746,9 @@ class HoerbildApp(tk.Tk):
             return
         self._apply_synced(res[0])
         self.status_lbl.configure(
-            text="Synchronisierte Lyrics geladen (lrclib.net) – für den "
-                 "LLM-Bericht neu analysieren")
+            text=ls.length_warning(res[1])
+            or "Synchronisierte Lyrics geladen (lrclib.net) – für den "
+               "LLM-Bericht neu analysieren")
 
     def _apply_synced(self, lrc: str) -> None:
         t = self.lyrics_txt

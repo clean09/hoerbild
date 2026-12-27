@@ -16,6 +16,7 @@ from typing import Optional
 import vocals as voc
 
 LRCLIB = "https://lrclib.net"
+MAX_LENGTH_DIFF = 8  # Sekunden; weiter weg ist es vermutlich eine andere Version
 USER_AGENT = "Hoerbild/2.0 (https://github.com/clean09/hoerbild)"
 
 TAG_RE = re.compile(r"\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]")
@@ -97,6 +98,8 @@ def _http_json(path: str, params: dict):
 
 def lrclib_lookup(artist: str, title: str, duration: Optional[float] = None):
     """Gibt (lrc_text, info) zurück oder None (kein Treffer mit syncedLyrics).
+    info["laenge_passt"] ist False, wenn der Treffer eine andere Länge hat als der
+    Song, und None, wenn eine der beiden Längen fehlt.
     Netzwerkfehler (URLError, TimeoutError, …) werden weitergereicht."""
     base = {"artist_name": artist, "track_name": title}
     params = dict(base)
@@ -105,7 +108,7 @@ def lrclib_lookup(artist: str, title: str, duration: Optional[float] = None):
     try:
         d = _http_json("/api/get", params)
         if isinstance(d, dict) and (d.get("syncedLyrics") or "").strip():
-            return d["syncedLyrics"], _info(d)
+            return d["syncedLyrics"], _info(d, duration)
     except urllib.error.HTTPError as exc:
         if exc.code != 404:
             raise
@@ -116,17 +119,37 @@ def lrclib_lookup(artist: str, title: str, duration: Optional[float] = None):
         return None
     if duration and duration > 0:
         def key(r):
-            d = r.get("duration")
-            diff = abs(float(d) - duration) if isinstance(d, (int, float)) else 1e9
-            return (diff > 8, diff)
+            diff = _length_diff(r, duration)
+            return 1e9 if diff is None else diff
         cands.sort(key=key)
     best = cands[0]
-    return best["syncedLyrics"], _info(best)
+    return best["syncedLyrics"], _info(best, duration)
 
 
-def _info(d: dict) -> dict:
+def _length_diff(d: dict, duration: Optional[float]) -> Optional[float]:
+    """Abstand zur Songlänge in Sekunden; None, wenn eine der beiden Längen fehlt."""
+    length = d.get("duration")
+    if not isinstance(length, (int, float)) or length <= 0:
+        return None
+    if not duration or duration <= 0:
+        return None
+    return abs(float(length) - duration)
+
+
+def _info(d: dict, duration: Optional[float]) -> dict:
+    diff = _length_diff(d, duration)
     return {"artist": d.get("artistName"), "title": d.get("trackName"),
-            "duration": d.get("duration")}
+            "duration": d.get("duration"), "song_duration": duration,
+            "laenge_passt": None if diff is None else diff <= MAX_LENGTH_DIFF}
+
+
+def length_warning(info: dict) -> Optional[str]:
+    """Hinweis für den Nutzer, wenn die Lyrics zu einer anderen Version gehören."""
+    if info["laenge_passt"] is not False:
+        return None
+    return (f"Gefundene Lyrics gehören zu einer Version mit {voc._mmss(info['duration'])}, "
+            f"dein Song hat {voc._mmss(info['song_duration'])}. "
+            "Die Zeiten passen vermutlich nicht.")
 
 
 # --------------------------------------------------------------------------- #
