@@ -49,7 +49,7 @@ The interface is styled like a DJ deck: play/cue buttons, a pitch-fader-style se
 }
 ```
 
-> The report field names are German, because the app was built for a German-speaking user. The structure is stable, so any LLM handles it fine.
+> Report field names are kept in German. See the [English JSON field reference](docs/REPORT_FIELDS.md) for their meanings and types.
 
 ---
 
