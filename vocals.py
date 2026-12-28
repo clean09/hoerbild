@@ -108,8 +108,9 @@ _SRT_TIME = re.compile(r"(\d+):(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d+):(\d{2}
 _PLAIN_TIME = re.compile(r"^\s*[\[(]?(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?[\])]?\s*[-–—:|]?\s*(.*)$")
 _SECTION = re.compile(r"^\s*\[\s*([A-Za-zÄÖÜäöüß][^\]]{0,40})\]\s*$")
 _ROUND_SECTION = re.compile(
-    r"^\s*\(\s*((?:intro|outro|verse|strophe|(?:pre[- ]?|post[- ]?)?chorus|"
-    r"refrain|hook|bridge|interlude|instrumental|solo|break)(?:\s*\d+)?)\s*\)\s*$", re.I)
+    r"^\s*\(\s*((?:intro|outro|verse|vers|part|strophe|(?:pre[- ]?|post[- ]?)?chorus|"
+    r"refrain|hook|bridge|brücke|interlude|zwischenspiel|instrumental|solo|break)"
+    r"(?:\s*\d+)?)\s*\)\s*$", re.I)
 
 
 def _section_name(line: str) -> Optional[str]:
