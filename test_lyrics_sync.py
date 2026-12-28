@@ -16,6 +16,12 @@ class CleanTitleTests(unittest.TestCase):
             ("Song (Audio)", "Song"),
             ("Song (Visualizer)", "Song"),
             ("Song (HD)", "Song"),
+            ("Song (Official Lyric Video)", "Song"),
+            ("Song (Official Lyrics Video)", "Song"),
+            ("Song (Official HD Video)", "Song"),
+            ("Song [Official Video]", "Song"),
+            ("Song (Official Visualizer)", "Song"),
+            ("Song (4K Video)", "Song"),
             ("Song (official audio)", "Song"),
         ]
         for title, expected in cases:
@@ -25,6 +31,9 @@ class CleanTitleTests(unittest.TestCase):
     def test_keeps_meaningful_brackets(self):
         self.assertEqual(clean_title("Song (Live)"), "Song (Live)")
         self.assertEqual(clean_title("Song (Remix)"), "Song (Remix)")
+        self.assertEqual(clean_title("Song (Remastered 2011)"), "Song (Remastered 2011)")
+        self.assertEqual(clean_title("Song (Video Killed the Radio Star)"), "Song (Video Killed the Radio Star)")
+        self.assertEqual(clean_title("Song (Offizielles Musikvideo)"), "Song (Offizielles Musikvideo)")
 
     def test_existing_cases_still_work(self):
         self.assertEqual(clean_title("01 - Song (feat. X)"), "Song")
