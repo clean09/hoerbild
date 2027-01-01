@@ -1578,6 +1578,16 @@ def main(argv=None) -> int:
         p.error("--out: .md ist für Markdown reserviert. Bitte einen JSON-Dateinamen angeben.")
     if a.fenster is not None and (not np.isfinite(a.fenster) or a.fenster <= 0):
         p.error("--fenster muss eine endliche Zahl größer als 0 sein.")
+    out = a.out or a.input.with_name(a.input.stem + "_llm.json")
+    md_out = out.with_suffix(".md")
+    lp = a.lyrics or vo.finde_passende_lyrics(a.input)
+    imp_path = a.impression if a.impression is not None else (
+        lis.pfad_fuer(a.input) if not a.no_impression and lis.pfad_fuer(a.input).is_file() else None
+    )
+    resolved_inputs = {path.resolve() for path in (a.input, lp, imp_path) if path is not None}
+    for target in (out, md_out):
+        if target.resolve() in resolved_inputs:
+            p.error(f"--out: Zieldatei darf keine Eingabedatei überschreiben: {target}")
     eindruck = None
     if a.impression is not None:
         eindruck = lis.laden(a.input, quelle=a.impression)
@@ -1588,7 +1598,6 @@ def main(argv=None) -> int:
         scfg = SemanticConfig() if a.fenster is None else SemanticConfig(segment_modus="fest", fenster_s=a.fenster)
         feats = pa.extract_features(a.input, cfg, lambda f, msg: log.info("Features %3d%% %s", f * 100, msg))
         ly = None
-        lp = a.lyrics or vo.finde_passende_lyrics(a.input)
         if lp:
             ly = vo.lade_lyrics(lp)
             log.info("Lyrics: %s (%s, %d Zeilen)", lp, ly.format, len(ly.zeilen))
@@ -1597,9 +1606,7 @@ def main(argv=None) -> int:
             if a.impression is None:
                 eindruck = lis.laden(a.input)
             lis.in_bericht(bericht, eindruck)
-        out = a.out or a.input.with_name(a.input.stem + "_llm.json")
         out.write_text(to_json(bericht, a.kompakt), encoding="utf-8")
-        md_out = out.with_suffix(".md")
         md_out.write_text(to_markdown(bericht), encoding="utf-8")
         log.info("Gespeichert: %s, %s", out, md_out)
     except (FileNotFoundError, IsADirectoryError, ValueError, RuntimeError) as exc:
