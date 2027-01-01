@@ -30,6 +30,19 @@ import lyrics_sync
 import vocals
 
 
+class PlainTimestampTests(unittest.TestCase):
+    def test_hours_and_minutes_in_plain_text(self):
+        ly = vocals.parse_lyrics(
+            "0:00:05 first line\n0:01:15 second line\n"
+            "2:30 third line\n1:02:03.5 fourth line\n"
+        )
+        self.assertEqual(
+            [(z.start, z.text) for z in ly.zeilen],
+            [(5, "first line"), (75, "second line"),
+             (150, "third line"), (3723.5, "fourth line")],
+        )
+
+
 class ParseLyricsLrcTests(unittest.TestCase):
     def test_two_time_tags_on_one_line_give_two_lines(self):
         ly = vocals.parse_lyrics(
