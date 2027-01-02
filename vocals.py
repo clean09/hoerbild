@@ -105,7 +105,10 @@ _LRC_TAG = re.compile(r"\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]")
 _LRC_META = re.compile(r"^\s*\[(ar|ti|al|au|by|offset|length|re|ve|#)\s*:(.*)\]\s*$", re.I)
 _LRC_WORD = re.compile(r"<(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)>")
 _SRT_TIME = re.compile(r"(\d+):(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d+):(\d{2}):(\d{2})[,.](\d{1,3})")
-_PLAIN_TIME = re.compile(r"^\s*[\[(]?(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?[\])]?\s*[-–—:|]?\s*(.*)$")
+_PLAIN_TIME = re.compile(
+    r"^\s*[\[(]?(?:(\d{1,2}):)?(\d{1,2}):(\d{2}(?:[.,]\d{1,3})?)"
+    r"[\])]?\s*[-–—:|]?\s*(.*)$"
+)
 _SECTION = re.compile(r"^\s*\[\s*([A-Za-zÄÖÜäöüß][^\]]{0,40})\]\s*$")
 _ROUND_SECTION = re.compile(
     r"^\s*\(\s*((?:intro|outro|verse|vers|part|strophe|(?:pre[- ]?|post[- ]?)?chorus|"
@@ -274,8 +277,9 @@ def parse_lyrics(text: str, quelle: Optional[str] = None) -> Lyrics:
                 continue
             m = _PLAIN_TIME.match(s)
             if m and m.group(4):
-                t0 = int(m.group(1)) * 60 + int(m.group(2)) + (float("0." + m.group(3)) if m.group(3) else 0)
-                eintraege.append([t0, m.group(4).strip(), abschnitt])
+                hours, minutes, seconds, text = m.groups()
+                t0 = int(hours or 0) * 3600 + _sek(minutes, seconds.replace(",", "."))
+                eintraege.append([t0, text.strip(), abschnitt])
             elif eintraege:
                 eintraege[-1][1] += " / " + s  # Folgezeile ohne Zeit anhängen
         eintraege.sort(key=lambda e: e[0])
