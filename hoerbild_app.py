@@ -40,6 +40,7 @@ import semantics as sem
 import vocals as voc
 import lyrics_sync as ls
 import listener as lis
+import impression_i18n as ii
 from uikit import (RoundBtn, Slider, Chip, FlowFrame, mix)
 from pult import (Fader, Knob, CdjBtn, Lcd, VuMeter, Pad, add_screws, GOLD)
 
@@ -99,6 +100,7 @@ class HoerbildApp(tk.Tk):
         self._tx_mode = False
         self._tx_job = None
         self.eindruck = lis.leerer_eindruck()
+        self.impression_language = ii.load_language()
         self._eind_loading = False
         self._eind_save_job = None
         self._eind_rep_job = None
@@ -357,7 +359,7 @@ class HoerbildApp(tk.Tk):
             col = MUTED if k in NEG_MOMENTE else (
                 ACCENT if k in ("gaensehaut", "lieblingsstelle", "hoehepunkt")
                 else MINT)
-            c = Pad(self.moment_flow, i, sym, name, col,
+            c = Pad(self.moment_flow, i, sym, self._tr(name), col,
                     lambda k=k: self._add_mark(k))
             self.moment_flow.add(c)
             self._moment_chips[k] = c
@@ -383,7 +385,7 @@ class HoerbildApp(tk.Tk):
         tab_txt = ttk.Frame(self.nb, style="Bg.TFrame")
         tab_json = ttk.Frame(self.nb, style="Bg.TFrame")
         tab_nn = ttk.Frame(self.nb, style="Bg.TFrame")
-        names = ("Hörbild", "Lyrics", "Mein Eindruck", "LLM-Text", "LLM-JSON",
+        names = ("Hörbild", "Lyrics", self._tr("Mein Eindruck"), "LLM-Text", "LLM-JSON",
                  "NN-Input")
         for t, name in zip((tab_bild, tab_lyr, tab_eind, tab_txt, tab_json,
                             tab_nn), names):
@@ -565,9 +567,9 @@ class HoerbildApp(tk.Tk):
             self._apply_eindruck_to_ui()
             self._redraw_marks()
             if e:
-                self.status_lbl.configure(text="Eindruck geladen")
+                self.status_lbl.configure(text=self._tr("Eindruck geladen"))
         except Exception as exc:  # noqa: BLE001
-            self.status_lbl.configure(text=f"Eindruck nicht lesbar: {exc}")
+            self.status_lbl.configure(text=f"{self._tr('Eindruck nicht lesbar')}: {exc}")
         try:
             lp = voc.finde_passende_lyrics(path)
             if lp and not self.lyrics_txt.get("1.0", "end").strip():
@@ -794,20 +796,72 @@ class HoerbildApp(tk.Tk):
         return out[0] if out else None
 
     # ------------------------------------------------------ Mein Eindruck
+    def _tr(self, text: str) -> str:
+        return ii.translate(text, self.impression_language)
+
+    def _change_impression_language(self, _event=None) -> None:
+        self.focus_set()
+        language = next((key for key, label in ii.LANGUAGES.items()
+                         if label == self._language_var.get()), None)
+        if language is None or language == self.impression_language:
+            return
+        self.impression_language = language
+        title = self._tr("Mein Eindruck")
+        self.nb.tab(2, text=title)
+        self._tab_items[2][0].configure(text=title)
+        for widget, original in self._impression_labels:
+            widget.configure(text=self._tr(original))
+        for text, chip in self._tag_chips.items():
+            chip.set_label(self._tr(text))
+        for flow in self._tag_flows:
+            flow.relayout()
+        for key, pad in self._moment_chips.items():
+            name, symbol, _ = lis.MOMENTE[key]
+            pad.set_name(symbol, self._tr(name))
+        self._refresh_mark_list()
+        try:
+            ii.save_language(language)
+        except OSError as exc:
+            self.status_lbl.configure(
+                text=f"{self._tr('Spracheinstellung konnte nicht gespeichert werden')}: {exc}")
+
     def _build_eindruck(self, tab) -> None:
         tab.columnconfigure(0, weight=1)
-        tab.rowconfigure(1, weight=1)
+        tab.rowconfigure(0, weight=1)
+        viewport = tk.Frame(tab, bg=BG)
+        viewport.grid(row=0, column=0, sticky="nsew", padx=16, pady=(8, 0))
+        viewport.columnconfigure(0, weight=1)
+        viewport.rowconfigure(0, weight=1)
+        impression_canvas = tk.Canvas(viewport, bg=BG, highlightthickness=0, height=1)
+        impression_canvas.grid(row=0, column=0, sticky="nsew")
+        scrollbar = ttk.Scrollbar(viewport, orient="vertical", command=impression_canvas.yview,
+                                  style="Dark.Vertical.TScrollbar")
+        scrollbar.grid(row=0, column=1, sticky="ns")
+        impression_canvas.configure(yscrollcommand=scrollbar.set)
+        content = tk.Frame(impression_canvas, bg=BG, pady=4)
+        window = impression_canvas.create_window(0, 0, window=content, anchor="nw")
+        impression_canvas.bind("<Configure>", lambda e: impression_canvas.itemconfigure(window, width=e.width))
+        content.bind("<Configure>", lambda e: impression_canvas.configure(scrollregion=impression_canvas.bbox("all")))
+        self._tag_canvas = impression_canvas
+        self._impression_content = content
+        self._impression_labels = []
+        self._tag_flows = []
+
+        def label(parent, text, **options):
+            widget = tk.Label(parent, text=self._tr(text), **options)
+            self._impression_labels.append((widget, text))
+            return widget
 
         def head(parent, text, top=0):
             f = tk.Frame(parent, bg=BG)
             f.pack(fill="x", pady=(top, 8))
-            tk.Label(f, text=text, bg=BG, fg=MUTED,
-                     font=(FONT, 9, "bold")).pack(side="left")
+            label(f, text, bg=BG, fg=MUTED,
+                  font=(FONT, 9, "bold")).pack(side="left")
             tk.Frame(f, bg=LINE, height=1).pack(side="left", fill="x",
                                                 expand=True, padx=(8, 0))
 
-        top = tk.Frame(tab, bg=BG)
-        top.grid(row=0, column=0, sticky="ew", padx=16, pady=(8, 0))
+        top = tk.Frame(content, bg=BG)
+        top.pack(fill="x")
 
         # Mixer: 8 Kanalzüge nebeneinander
         chan = tk.Frame(top, bg=BG, highlightthickness=1,
@@ -818,21 +872,21 @@ class HoerbildApp(tk.Tk):
             if i:
                 tk.Frame(chan, bg=LINE, width=1).pack(side="left", fill="y",
                                                       pady=10)
-            st = tk.Frame(chan, bg=BG, width=84, height=240)
+            st = tk.Frame(chan, bg=BG, width=84, height=248)
             st.pack(side="left")
             st.pack_propagate(False)
-            tk.Label(st, text=titel, bg=BG, fg=FG, font=(FONT, 9, "bold"),
-                     wraplength=78).pack(pady=(12, 4))
+            label(st, titel, bg=BG, fg=FG, font=(FONT, 9, "bold"),
+                  wraplength=78, height=2).pack(pady=(12, 4))
             lcd = Lcd(st, "LEVEL", "—", MUTED, size=13, width=3)
             lcd.pack()
-            tk.Label(st, text=hi, bg=BG, fg=MUTED, font=(FONT, 7),
-                     wraplength=78, height=2).pack(pady=(6, 0))
-            fd = Fader(st, "v", value=None, default="unset", length=84,
+            label(st, hi, bg=BG, fg=MUTED, font=(FONT, 7),
+                  wraplength=78, height=2).pack(pady=(6, 0))
+            fd = Fader(st, "v", value=None, default="unset", length=68,
                        ticks=11, tick_sides=("a", "b"), step=0.05,
                        command=lambda v, k=key: self._on_regler(k, v))
             fd.pack()
-            tk.Label(st, text=lo, bg=BG, fg=MUTED, font=(FONT, 7),
-                     wraplength=78, height=2).pack()
+            label(st, lo, bg=BG, fg=MUTED, font=(FONT, 7),
+                  wraplength=78, height=2).pack()
             x = tk.Label(st, text="×", bg=BG, fg=MUTED, font=(FONT, 11),
                          cursor="hand2")
             x.pack()
@@ -857,35 +911,60 @@ class HoerbildApp(tk.Tk):
         ttk.Button(lf, text="×", style="Ghost.TButton", width=3,
                    command=self._delete_mark).pack(side="left", padx=(8, 0),
                                                    anchor="n")
-        tk.Label(mkf, text="Klick springt · Entf löscht", bg=BG, fg=MUTED,
-                 font=(FONT, 8)).pack(anchor="w", pady=(4, 0))
+        label(mkf, "Klick springt · Entf löscht", bg=BG, fg=MUTED,
+              font=(FONT, 8)).pack(anchor="w", pady=(4, 0))
         self.mark_list.bind("<<ListboxSelect>>", self._mark_jump)
         self.mark_list.bind("<Delete>", lambda e: self._delete_mark())
         self.mark_list.bind("<BackSpace>", lambda e: self._delete_mark())
 
         # Schlagwörter: je Gruppe eine Zeile
-        tags = tk.Frame(tab, bg=BG)
-        tags.grid(row=1, column=0, sticky="nsew", padx=16, pady=(8, 0))
+        tags = tk.Frame(content, bg=BG, pady=4)
+        tags.pack(fill="x", pady=(8, 0))
         head(tags, "SCHLAGWÖRTER")
         self._tag_chips = {}
         for gname, tl in lis.TAG_GRUPPEN.items():
             gr = tk.Frame(tags, bg=BG)
             gr.pack(fill="x", pady=(0, 2))
-            tk.Label(gr, text=gname, bg=BG, fg=MUTED, font=(FONT, 9),
-                     width=11, anchor="nw").pack(side="left", anchor="n")
+            label(gr, gname, bg=BG, fg=MUTED, font=(FONT, 9),
+                  width=11, anchor="nw").pack(side="left", anchor="n")
             fl = FlowFrame(gr, bg=BG, hgap=5, vgap=3)
             fl.configure(height=22)
             fl.pack(side="left", fill="x", expand=True)
+            self._tag_flows.append(fl)
             for t in tl:
-                c = Chip(fl, t, command=self._on_tag, height=22, padx=10)
+                c = Chip(fl, t, command=self._on_tag, height=22, padx=10,
+                         label=self._tr(t))
                 fl.add(c)
                 self._tag_chips[t] = c
 
+        def scroll_tags(event):
+            direction = -1 if getattr(event, "num", None) == 4 or getattr(event, "delta", 0) > 0 else 1
+            impression_canvas.yview_scroll(direction, "units")
+            return "break"
+
+        def bind_tag_scroll(widget):
+            for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+                widget.bind(sequence, scroll_tags)
+            for child in widget.winfo_children():
+                bind_tag_scroll(child)
+
+        bind_tag_scroll(tags)
+
         # Notiz
         nf = tk.Frame(tab, bg=BG)
-        nf.grid(row=2, column=0, sticky="ew", padx=16, pady=(2, 6))
-        tk.Label(nf, text="Notiz (optional)", bg=BG, fg=MUTED,
-                 font=(FONT, 9)).pack(side="left", padx=(0, 12))
+        nf.grid(row=1, column=0, sticky="ew", padx=16, pady=(2, 6))
+        label(nf, "Notiz (optional)", bg=BG, fg=MUTED,
+              font=(FONT, 9)).pack(side="left", padx=(0, 12))
+        language_bar = tk.Frame(nf, bg=BG)
+        language_bar.pack(side="right", padx=(12, 0))
+        label(language_bar, "Sprache / Language", bg=BG, fg=MUTED,
+              font=(FONT, 9)).pack(side="left", padx=(0, 8))
+        self._language_var = tk.StringVar(value=ii.LANGUAGES[self.impression_language])
+        self._language_choice = ttk.Combobox(
+            language_bar, textvariable=self._language_var,
+            values=tuple(ii.LANGUAGES.values()), state="readonly", width=10)
+        self._language_choice.pack(side="left")
+        self._language_choice.bind("<<ComboboxSelected>>", self._change_impression_language)
         self.notiz_var = tk.StringVar()
         ttk.Entry(nf, textvariable=self.notiz_var).pack(side="left", fill="x",
                                                         expand=True)
@@ -913,7 +992,7 @@ class HoerbildApp(tk.Tk):
         lb.delete(0, "end")
         for m in self.eindruck["markierungen"]:
             name, sym, _b = lis.MOMENTE.get(m["art"], (m["art"], "?", ""))
-            lb.insert("end", f"{self._mmss(m['zeit_s'])}  ·  {sym} {name}")
+            lb.insert("end", f"{self._mmss(m['zeit_s'])}  ·  {sym} {self._tr(name)}")
 
     def _eind_dirty(self) -> None:
         if self._eind_loading:
@@ -937,7 +1016,7 @@ class HoerbildApp(tk.Tk):
         try:
             lis.speichern(self.eindruck, self.file, ziel=ziel)
         except OSError as exc:
-            self.status_lbl.configure(text=f"Eindruck nicht gespeichert: {exc}")
+            self.status_lbl.configure(text=f"{self._tr('Eindruck nicht gespeichert')}: {exc}")
 
     def _on_regler(self, key: str, v) -> None:
         if v is None:
@@ -971,7 +1050,7 @@ class HoerbildApp(tk.Tk):
     def _add_mark(self, art: str) -> bool:
         chip = self._moment_chips.get(art)
         if self.player is None:
-            self.status_lbl.configure(text="Erst eine Audiodatei öffnen")
+            self.status_lbl.configure(text=self._tr("Erst eine Audiodatei öffnen"))
             return False
         pos = round(float(self.player.position), 2)
         self.eindruck["markierungen"].append({"zeit_s": pos, "art": art})
@@ -979,7 +1058,8 @@ class HoerbildApp(tk.Tk):
         if chip is not None:
             chip.flash()
         name, sym, _b = lis.MOMENTE[art]
-        self.status_lbl.configure(text=f"Markiert: {sym} {name} bei {self._mmss(pos)}")
+        self.status_lbl.configure(text=f"{self._tr('Markiert')}: {sym} {self._tr(name)} "
+                                       f"{self._tr('bei')} {self._mmss(pos)}")
         self._refresh_mark_list()
         self._eind_dirty()
         return True

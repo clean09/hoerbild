@@ -173,9 +173,11 @@ class Chip(tk.Canvas):
     """Abgerundetes Toggle-Label."""
 
     def __init__(self, master, text, command=None, toggle=True, bg=BG,
-                 font=("Segoe UI", 9), padx=12, height=26):
-        f = tkfont.Font(family=font[0], size=font[1])
-        w = f.measure(text) + 2 * padx + 2
+                 font=("Segoe UI", 9), padx=12, height=26, label=None):
+        self._measure_font = tkfont.Font(root=master, family=font[0], size=font[1])
+        self._padx = padx
+        self._label = text if label is None else label
+        w = self._measure_font.measure(self._label) + 2 * padx + 2
         super().__init__(master, width=w, height=height, bg=bg,
                          highlightthickness=0, bd=0, cursor="hand2")
         self.text, self._cmd, self._toggle = text, command, toggle
@@ -184,6 +186,13 @@ class Chip(tk.Canvas):
         self.bind("<Enter>", lambda e: self._hov(True))
         self.bind("<Leave>", lambda e: self._hov(False))
         self.bind("<ButtonRelease-1>", self._click)
+        self._draw()
+
+    def set_label(self, label):
+        """Change the displayed label while keeping ``text`` as the data key."""
+        self._label = label
+        self._cw = self._measure_font.measure(label) + 2 * self._padx + 2
+        self.configure(width=self._cw)
         self._draw()
 
     def set_active(self, v: bool):
@@ -220,7 +229,7 @@ class Chip(tk.Canvas):
             fill, fg = (CHIP_HOVER if self._over else CHIP_BG), FG
         round_rect(self, 1, 1, self._cw - 1, self._h - 1, self._h / 2 - 1,
                    fill=fill, outline=fill)
-        self.create_text(self._cw / 2, self._h / 2, text=self.text, fill=fg,
+        self.create_text(self._cw / 2, self._h / 2, text=self._label, fill=fg,
                          font=self._font)
 
 

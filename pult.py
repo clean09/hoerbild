@@ -433,6 +433,10 @@ class Pad(tk.Canvas):
         self.bind("<ButtonRelease-1>", self._release)
         self._draw()
 
+    def set_name(self, symbol, name):
+        self._txt = f"{symbol} {name}"
+        self._draw()
+
     def _hov(self, v):
         self._over = v
         self._draw()
