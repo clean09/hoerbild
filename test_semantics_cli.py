@@ -74,3 +74,28 @@ class SemanticsCliTests(unittest.TestCase):
             self.assertEqual(result, 0)
             self.assertEqual(out.read_text(encoding="utf-8"), semantics.to_json(report))
             self.assertEqual(out.with_suffix(".md").read_text(encoding="utf-8"), "# Report")
+
+    def test_out_refuses_to_overwrite_input_files(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            audio = root / "song.wav"
+            lyrics = root / "song.lrc"
+            impression = root / "impression.json"
+            audio.write_bytes(b"RIFFaudio")
+            lyrics.write_text("[00:01.00] hello", encoding="utf-8")
+            impression.write_text('{"stimmung": "ruhig"}', encoding="utf-8")
+
+            cases = [
+                ("audio", audio, ["--out", str(audio)]),
+                ("lyrics", lyrics, ["--lyrics", str(lyrics), "--out", str(lyrics)]),
+                ("impression", impression, ["--impression", str(impression), "--out", str(impression)]),
+            ]
+            with patch.object(semantics.pa, "extract_features", side_effect=AssertionError("unexpected analysis")):
+                for name, target, extra_args in cases:
+                    with self.subTest(case=name), redirect_stderr(io.StringIO()) as err:
+                        before = target.read_bytes()
+                        with self.assertRaises(SystemExit) as exit_info:
+                            semantics.main([str(audio), *extra_args])
+                        self.assertEqual(exit_info.exception.code, 2)
+                        self.assertIn("--out", err.getvalue())
+                        self.assertEqual(target.read_bytes(), before)
