@@ -192,7 +192,7 @@ def parse_lyrics(text: str, quelle: Optional[str] = None) -> Lyrics:
             t0 = g[0] * 3600 + g[1] * 60 + g[2] + g[3] / 10 ** len(m.group(4))
             t1 = g[4] * 3600 + g[5] * 60 + g[6] + g[7] / 10 ** len(m.group(8))
             inhalt = " ".join(l.strip() for l in b[m.end():].split("\n") if l.strip())
-            inhalt = re.sub(r"<[^>]+>", "", inhalt)
+            inhalt = re.sub(r"<[^>]+>|\{\\[^}]*\}", "", inhalt)
             if inhalt:
                 start = m.end()
                 while start < len(b) and b[start].isspace():

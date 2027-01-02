@@ -89,6 +89,19 @@ class ParseLyricsOtherFormatsTests(unittest.TestCase):
         self.assertEqual(ly.zeilen[0].ende, 3602.5)
         self.assertEqual(ly.zeilen[0].text, "la la la")
 
+    def test_srt_override_tags_are_removed_and_ordinary_braces_stay(self):
+        ly = vocals.parse_lyrics(
+            "1\n"
+            "00:00:01,000 --> 00:00:03,000\n"
+            "{\\an8}la la\n"
+            "\n"
+            "2\n"
+            "00:00:04,000 --> 00:00:06,000\n"
+            "{chorus} na na\n"
+        )
+        self.assertEqual(ly.format, "srt")
+        self.assertEqual([z.text for z in ly.zeilen], ["la la", "{chorus} na na"])
+
     def test_text_with_rough_times(self):
         ly = vocals.parse_lyrics("0:01 la la\n0:05 na na\n")
         self.assertEqual(ly.format, "text_mit_zeiten")
