@@ -1593,6 +1593,13 @@ def main(argv=None) -> int:
         eindruck = lis.laden(a.input, quelle=a.impression)
         if eindruck is None:
             p.error(f"--impression: Datei nicht lesbar oder ungültig: {a.impression}")
+    if a.lyrics is not None and not a.lyrics.is_file():
+        p.error(f"--lyrics: Datei nicht gefunden: {a.lyrics}")
+    if a.out is not None:
+        try:
+            a.out.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            p.error(f"--out: {exc}")
     try:
         cfg = pa.FeatureConfig()
         scfg = SemanticConfig() if a.fenster is None else SemanticConfig(segment_modus="fest", fenster_s=a.fenster)
